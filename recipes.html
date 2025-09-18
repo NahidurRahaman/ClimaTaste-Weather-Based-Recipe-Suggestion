@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Find Meal For Your Ingredients</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header>
+    <div class="nav">
+      <nav>
+        <a href="home.html" class="logo">ClimaTaste</a>
+        <ul class="nav-links">
+          <li><a href="home.html">Home</a></li>
+          <li><a href="recipes.html">Recipes</a></li>
+          <li><a href="chatBot.html">ChatBot</a></li>
+          <li><a href="index.html">LogOut</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="meal-wrapper">
+      <div class="meal-search">
+        <h2 class="title">Find Meals For Your Ingredients</h2>
+        <blockquote>Real food doesn't have ingredients, real food is ingredients.<br>
+          <cite>- Jamie Oliver</cite>
+        </blockquote>
+
+        <div class="filter-options">
+          <button class="filter-btn active" data-filter="i">By Ingredient</button>
+          <button class="filter-btn" data-filter="c">By Category</button>
+          <button class="filter-btn" data-filter="a">By Area</button>
+        </div>
+
+        <div class="meal-search-box">
+          <input type="text" class="search-control" placeholder="Enter an ingredient (e.g. chicken)" id="search-input">
+          <button type="submit" class="search-btn" id="search-btn">
+            <i class="fas fa-search"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="meal-result">
+        <h2 class="title">Your Search Results:</h2>
+        <div id="meal">
+          <!-- Meal items will be inserted here -->
+        </div>
+      </div>
+
+      <div class="meal-details">
+        <button type="button" class="recipe-close-btn" id="recipe-close-btn">
+          <i class="fas fa-times"></i>
+        </button>
+        <div class="meal-details-content">
+          <!-- Recipe details will be inserted here -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const searchBtn = document.getElementById('search-btn');
+    const mealList = document.getElementById('meal');
+    const mealDetailsContent = document.querySelector('.meal-details-content');
+    const recipeCloseBtn = document.getElementById('recipe-close-btn');
+    const filterBtns = document.querySelectorAll('.filter-btn');
+    let currentFilter = 'i'; // Default filter is by ingredient
+
+    // Event listeners
+    searchBtn.addEventListener('click', getMealList);
+    mealList.addEventListener('click', getMealRecipe);
+    recipeCloseBtn.addEventListener('click', () => {
+      mealDetailsContent.parentElement.classList.remove('showRecipe');
+    });
+
+    // Filter button click handler
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        
+        // Update placeholder text based on filter
+        const searchInput = document.getElementById('search-input');
+        switch(currentFilter) {
+          case 'i':
+            searchInput.placeholder = "Enter an ingredient (e.g. chicken)";
+            break;
+          case 'c':
+            searchInput.placeholder = "Enter a category (e.g. Seafood)";
+            break;
+          case 'a':
+            searchInput.placeholder = "Enter an area (e.g. Italian)";
+            break;
+        }
+      });
+    });
+
+    // Get meal list based on current filter
+    function getMealList() {
+      let searchInputTxt = document.getElementById('search-input').value.trim();
+      if (!searchInputTxt) {
+        mealList.innerHTML = "<div class='notFound'>Please enter a search term</div>";
+        return;
+      }
+
+      fetch(`https://www.themealdb.com/api/json/v1/1/filter.php?${currentFilter}=${searchInputTxt}`)
+        .then(response => response.json())
+        .then(data => {
+          let html = "";
+          if (data.meals) {
+            data.meals.forEach(meal => {
+              html += `
+                <div class="meal-item" data-id="${meal.idMeal}">
+                  <div class="meal-img">
+                    <img src="${meal.strMealThumb}" alt="${meal.strMeal}">
+                  </div>
+                  <div class="meal-name">
+                    <h3>${meal.strMeal}</h3>
+                    <a href="#" class="recipe-btn">Get Recipe</a>
+                  </div>
+                </div>
+              `;
+            });
+            mealList.classList.remove('notFound');
+          } else {
+            html = "<div class='notFound'>Sorry, we didn't find any meals matching your search</div>";
+            mealList.classList.add('notFound');
+          }
+          mealList.innerHTML = html;
+        })
+        .catch(error => {
+          mealList.innerHTML = "<div class='notFound'>Error fetching data. Please try again.</div>";
+        });
+    }
+
+    // Get recipe of the meal
+    function getMealRecipe(e) {
+      e.preventDefault();
+      if (e.target.classList.contains('recipe-btn')) {
+        let mealItem = e.target.parentElement.parentElement;
+        fetch(`https://www.themealdb.com/api/json/v1/1/lookup.php?i=${mealItem.dataset.id}`)
+          .then(response => response.json())
+          .then(data => mealRecipeModal(data.meals))
+          .catch(error => {
+            mealDetailsContent.innerHTML = "<h2 class='recipe-title'>Error</h2><p>Could not load recipe details.</p>";
+            mealDetailsContent.parentElement.classList.add('showRecipe');
+          });
+      }
+    }
+
+    // Create a modal with recipe details
+    function mealRecipeModal(meal) {
+      meal = meal[0];
+      let html = `
+        <h2 class="recipe-title">${meal.strMeal}</h2>
+        <p class="recipe-category">${meal.strCategory}</p>
+        <div class="recipe-instruct">
+          <h3>Instructions:</h3>
+          <p>${formatInstructions(meal.strInstructions)}</p>
+        </div>
+        <div class="recipe-meal-img">
+          <img src="${meal.strMealThumb}" alt="${meal.strMeal}">
+        </div>
+        <div class="recipe-link">
+          <a href="${meal.strYoutube}" target="_blank">Watch Video</a>
+        </div>
+      `;
+      mealDetailsContent.innerHTML = html;
+      mealDetailsContent.parentElement.classList.add('showRecipe');
+    }
+
+    // Format instructions with paragraphs
+    function formatInstructions(instructions) {
+      return instructions.split('\r\n').filter(step => step.trim() !== '').map(step => `<p>${step}</p>`).join('');
+    }
+
+    // Allow searching by pressing Enter key
+    document.getElementById('search-input').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        getMealList();
+      }
+    });
+  </script>
+</body>
+</html>
